@@ -5,40 +5,59 @@ using Rust;
 
 namespace Oxide.Plugins
 {
-    [Info("BetaTestLumberjack", "ТвойНик", "1.0.5")]
+    [Info("BetaTestLumberjack", "ТвойНик", "1.2.0")]
     [Description("Игрок рубит деревья взглядом + фикс спавна")]
     public class BetaTestLumberjack : RustPlugin
     {
         private HashSet<BasePlayer> activePlayers = new HashSet<BasePlayer>();
+
+        #region Поиск игрока
+
+        private BasePlayer FindPlayer(string nameOrId)
+        {
+            if (string.IsNullOrEmpty(nameOrId)) return null;
+
+            ulong steamId;
+            if (ulong.TryParse(nameOrId, out steamId))
+            {
+                BasePlayer byId = BasePlayer.FindByID(steamId);
+                if (byId != null) return byId;
+            }
+
+            return BasePlayer.Find(nameOrId);
+        }
+
+        #endregion
 
         #region Команды
 
         [ChatCommand("startbetatest")]
         private void CmdStartBetaTest(BasePlayer player, string command, string[] args)
         {
-            if (player == null || !player.IsAdmin) return;
+            if (player == null) return;
 
-            if (args.Length < 1)
+            if (!player.IsAdmin)
             {
-                SendReply(player, "<color=red>Использование:</color> /startbetatest <ник_игрока>");
+                SendReply(player, "<color=red>❌ Только для админов!</color>");
                 return;
             }
 
-            BasePlayer target = BasePlayer.Find(args[0]);
+            BasePlayer target = args.Length < 1 ? player : FindPlayer(args[0]);
+
             if (target == null)
             {
-                SendReply(player, "<color=red>Игрок не найден или не в сети.</color>");
+                SendReply(player, "<color=red>Игрок не найден.</color>");
                 return;
             }
 
             if (activePlayers.Add(target))
             {
-                SendReply(player, $"<color=green>✅ Режим BetaTest включен для {target.displayName}!</color>");
-                SendReply(target, "<color=yellow>🪓 Режим BetaTest активирован! Смотри на деревья, чтобы рубить их.</color>");
+                SendReply(player, $"<color=green>✅ BetaTest включен для {target.displayName}!</color>");
+                SendReply(target, "<color=yellow>🪓 Смотри на деревья — они будут рубиться!</color>");
             }
             else
             {
-                SendReply(player, "<color=orange>Этот игрок уже в режиме BetaTest.</color>");
+                SendReply(player, "<color=orange>Уже включен.</color>");
             }
         }
 
@@ -47,38 +66,47 @@ namespace Oxide.Plugins
         {
             if (player == null || !player.IsAdmin) return;
 
-            if (args.Length < 1) return;
+            BasePlayer target = args.Length < 1 ? player : FindPlayer(args[0]);
 
-            BasePlayer target = BasePlayer.Find(args[0]);
             if (target != null && activePlayers.Remove(target))
             {
-                SendReply(player, $"<color=red>🛑 Режим BetaTest отключен для {target.displayName}.</color>");
-                SendReply(target, "<color=red>Режим BetaTest деактивирован.</color>");
+                SendReply(player, $"<color=red>🛑 BetaTest отключен для {target.displayName}.</color>");
             }
         }
 
         #endregion
 
-        #region Фикс спавна под землёй
+        #region Фикс спавна
+
+        private void OnPlayerConnected(BasePlayer player)
+        {
+            if (player == null) return;
+            timer.Once(0.5f, () => FixSpawn(player));
+        }
 
         private void OnPlayerSpawn(BasePlayer player)
         {
             if (player == null) return;
+            FixSpawn(player);
+        }
+
+        private void FixSpawn(BasePlayer player)
+        {
+            if (player == null || !player.IsConnected) return;
 
             Vector3 pos = player.transform.position;
             float terrainHeight = TerrainMeta.HeightMap.GetHeight(pos);
 
-            if (pos.y < terrainHeight + 1f)
+            if (pos.y < terrainHeight + 2f)
             {
-                pos.y = terrainHeight + 2f;
+                pos.y = terrainHeight + 5f;
                 player.Teleport(pos);
-                SendReply(player, "<color=yellow>⚠️ Исправлен спавн под землёй!</color>");
             }
         }
 
         #endregion
 
-        #region Логика рубки деревьев
+        #region Рубка деревьев
 
         private void OnTick()
         {
@@ -89,17 +117,22 @@ namespace Oxide.Plugins
                 if (player == null || !player.IsConnected || !player.IsAlive()) continue;
 
                 RaycastHit hit;
-                if (Physics.Raycast(player.eyes.HeadRay(), out hit, 15f))
+                if (Physics.Raycast(player.eyes.HeadRay(), out hit, 20f))
                 {
-                    var entity = hit.GetEntity();
-                    if (entity is TreeEntity)
+                    // ✅ Работаем с TreeEntity напрямую
+                    TreeEntity tree = hit.GetEntity() as TreeEntity;
+                    if (tree == null) continue;
+
+                    // Наносим урон напрямую через health
+                    tree.health -= 100f;
+
+                    if (tree.health <= 0f)
                     {
-                        var combatEntity = entity as BaseCombatEntity;
-                        if (combatEntity != null)
-                        {
-                            combatEntity.Hurt(100f, DamageType.Generic);
-                        }
+                        tree.health = 0f;
+                        tree.Kill();
                     }
+
+                    tree.SendNetworkUpdate();
                 }
             }
         }
