@@ -5,8 +5,8 @@ using Rust;
 
 namespace Oxide.Plugins
 {
-    [Info("BetaTestLumberjack", "ТвойНик", "1.0.4")]
-    [Description("Игрок рубит деревья взглядом (Beta Test)")]
+    [Info("BetaTestLumberjack", "ТвойНик", "1.0.5")]
+    [Description("Игрок рубит деревья взглядом + фикс спавна")]
     public class BetaTestLumberjack : RustPlugin
     {
         private HashSet<BasePlayer> activePlayers = new HashSet<BasePlayer>();
@@ -59,7 +59,30 @@ namespace Oxide.Plugins
 
         #endregion
 
-        #region Логика
+        #region Фикс спавна под землёй
+
+        private void OnPlayerSpawn(BasePlayer player)
+        {
+            if (player == null) return;
+
+            // Получаем текущую позицию
+            Vector3 pos = player.transform.position;
+            
+            // Проверяем, не под землёй ли игрок
+            float terrainHeight = TerrainMeta.HeightMap.GetHeight(pos);
+            
+            if (pos.y < terrainHeight + 1f)
+            {
+                // Телепортируем на поверхность + 2 метра
+                pos.y = terrainHeight + 2f;
+                player.Teleport(pos);
+                SendReply(player, "<color=yellow>⚠️ Исправлен спавн под землёй!</color>");
+            }
+        }
+
+        #endregion
+
+        #region Логика рубки деревьев
 
         private void OnTick()
         {
@@ -75,7 +98,6 @@ namespace Oxide.Plugins
                     var entity = hit.GetEntity();
                     if (entity is TreeEntity)
                     {
-                        // ✅ Приводим к BaseCombatEntity для нанесения урона
                         var combatEntity = entity as BaseCombatEntity;
                         if (combatEntity != null)
                         {
