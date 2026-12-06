@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Oxide.Core.Plugins;
-using Rust;  // ← ДОБАВЛЕНО! Это нужно для DamageType
+using Rust;
 
 namespace Oxide.Plugins
 {
-    [Info("BetaTestLumberjack", "ТвойНик", "1.0.2")]
+    [Info("BetaTestLumberjack", "ТвойНик", "1.0.3")]
     [Description("Игрок рубит деревья взглядом (Beta Test)")]
     public class BetaTestLumberjack : RustPlugin
     {
@@ -74,11 +74,8 @@ namespace Oxide.Plugins
                 {
                     if (hit.GetEntity() is TreeEntity tree)
                     {
-                        var hitInfo = new HitInfo();
-                        hitInfo.damageTypes.Add(DamageType.Generic, 100f);  // ✅ Теперь работает
-                        hitInfo.Initiator = player;
-                        hitInfo.HitPositionWorld = hit.point;
-                        tree.TakeDamage(hitInfo);
+                        // ✅ Правильный метод для деревьев
+                        tree.Hurt(100f, DamageType.Generic);
                     }
                 }
             }
