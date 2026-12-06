@@ -5,7 +5,7 @@ using Rust;
 
 namespace Oxide.Plugins
 {
-    [Info("BetaTestLumberjack", "ТвойНик", "1.0.3")]
+    [Info("BetaTestLumberjack", "ТвойНик", "1.0.4")]
     [Description("Игрок рубит деревья взглядом (Beta Test)")]
     public class BetaTestLumberjack : RustPlugin
     {
@@ -72,10 +72,15 @@ namespace Oxide.Plugins
                 RaycastHit hit;
                 if (Physics.Raycast(player.eyes.HeadRay(), out hit, 15f))
                 {
-                    if (hit.GetEntity() is TreeEntity tree)
+                    var entity = hit.GetEntity();
+                    if (entity is TreeEntity)
                     {
-                        // ✅ Правильный метод для деревьев
-                        tree.Hurt(100f, DamageType.Generic);
+                        // ✅ Приводим к BaseCombatEntity для нанесения урона
+                        var combatEntity = entity as BaseCombatEntity;
+                        if (combatEntity != null)
+                        {
+                            combatEntity.Hurt(100f, DamageType.Generic);
+                        }
                     }
                 }
             }
