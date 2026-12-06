@@ -65,15 +65,11 @@ namespace Oxide.Plugins
         {
             if (player == null) return;
 
-            // Получаем текущую позицию
             Vector3 pos = player.transform.position;
-            
-            // Проверяем, не под землёй ли игрок
             float terrainHeight = TerrainMeta.HeightMap.GetHeight(pos);
-            
+
             if (pos.y < terrainHeight + 1f)
             {
-                // Телепортируем на поверхность + 2 метра
                 pos.y = terrainHeight + 2f;
                 player.Teleport(pos);
                 SendReply(player, "<color=yellow>⚠️ Исправлен спавн под землёй!</color>");
